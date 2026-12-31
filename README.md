@@ -2,7 +2,9 @@
 
 Research router for an isolated Linux VM. The first milestone is static IPv4 and IPv6 forwarding between two virtual Ethernet ports. The forwarding primitives come from Rattler. Go connects the serial CLI, the port sockets and the worker.
 
-See the [roadmap](ROADMAP.md) for the scope and acceptance criteria.
+[Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Engineering handoff](HANDOFF.md) · [Minimal guest kernel](kernel/README.md)
+
+**Current lab image 0.1.0** It uses fixed next-hop MACs and the IP worker. The 0.2.0 plan adds neighbor discovery and ICMP for static routes. The instructions below apply to the existing 0.1.0 image.
 
 ## Lab profile
 
@@ -17,7 +19,7 @@ The lab supports up to 256 canonical prefixes and an IP MTU of 1500. It drops sa
 Use Linux amd64, QEMU with TCG and a trusted existing artifact directory. Set MANIFEST_SHA256 to the independently recorded digest of SHA256SUMS. Use the accompanying kernel and initramfs together.
 
 ```sh
-export MANIFEST_SHA256='<trusted SHA-256>'
+export MANIFEST_SHA256=b55955f821aeeb3506ca2770347710d8077ac57472ec5994957cf8d5328b1deb
 lab/boot.sh /path/to/artifacts/0.1.0
 ```
 
@@ -41,4 +43,4 @@ For the automated check run `python3 lab/test.py /path/to/artifacts/0.1.0`. It c
 
 Keep inputs and outputs outside the checkout. Supply the [four pinned files](lab/inputs.sha256) from retained artifacts, including the original worker, Go archive and matching Debian kernel and module (6.12.122+deb13-amd64). The build needs Bash, Git, GNU cpio, xz, gzip and coreutils. It never downloads dependencies. No binaries are stored in this repository.
 
-After checking the version registry and reviewing the exact commit, reserve the next free version for changed inputs in VERSION. For a new version only, set EXPECTED_SHA and run `lab/build.sh /path/to/inputs /path/to/artifacts`. The stand serializes builds using flock. The script reserves a fresh directory, writes source and input digests before compiling, and prints the manifest digest. Retain that pin with the run. Reuse the original bytes for subsequent boots. Never delete the version directory to retry.
+After checking the version registry and reviewing the exact commit, reserve the next free version for changed inputs in VERSION. For a new version only, set EXPECTED_SHA and run `lab/build.sh /path/to/inputs /path/to/artifacts`. The caller must hold the stand lock for the entire build. The script reserves a fresh directory, writes source and input digests before compiling, and prints the manifest digest. Retain that pin with the run. Reuse the original bytes for subsequent boots. Never delete the version directory to retry.
