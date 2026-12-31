@@ -117,11 +117,18 @@ try:
     send(left, wire(17, 1, bad))
     send(right, wire(18, 2, packet("2001:db8:1::7", 1)))
     send(right, wire(18, 2, packet("2001:db8:ffff::1", 64)))
-    command("del 0.0.0.0/0", "deleted")
-    command("lookup 192.0.2.7", "no route")
+    send(left, wire(17, 1, packet("192.0.2.7", 64)))  # default points back to ingress
     if select.select([left, right], [], [], 1)[0]:
         raise AssertionError("unexpected output on a drop")
-    command("show stats", "forwarded=8 dropped=4")
+    command("show stats", "forwarded=8 dropped=5")
+    command("del 0.0.0.0/0", "deleted")
+    command("lookup 192.0.2.7", "no route")
+    frame = wire(17, 1, packet("198.51.100.9", 64))
+    for tci in (0, 100):
+        send(left, frame[:12] + struct.pack("!HH", 0x8100, tci) + frame[12:])
+    if select.select([left, right], [], [], 1)[0]:
+        raise AssertionError("VLAN tag crossed the untagged boundary")
+    command("show stats", "forwarded=8 ")
     vm.stdin.write(b"poweroff\n")
     console(b"NOS shutdown")
     if vm.wait(timeout=20):

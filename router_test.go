@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"net"
 	"net/netip"
+	"syscall"
 	"testing"
 )
 
@@ -53,6 +55,23 @@ func TestFraming(t *testing.T) {
 		f[20] = byte(m)
 		if datagram(f) != nil {
 			t.Fatal("fragment or reserved bit")
+		}
+	}
+}
+
+func TestAncillaryVLAN(t *testing.T) {
+	// Native Linux amd64 cmsghdr followed by tpacket_auxdata.
+	control := make([]byte, syscall.CmsgSpace(20))
+	binary.NativeEndian.PutUint64(control, uint64(syscall.CmsgLen(20)))
+	binary.NativeEndian.PutUint32(control[8:], syscall.SOL_PACKET)
+	binary.NativeEndian.PutUint32(control[12:], packetAuxdata)
+	if !untagged(control, 0) || untagged(nil, 0) || untagged(control, syscall.MSG_CTRUNC) || untagged(control, syscall.MSG_TRUNC) {
+		t.Fatal("incomplete metadata")
+	}
+	for _, flag := range []byte{16, 64, 80} {
+		control[16] = flag
+		if untagged(control, 0) {
+			t.Fatal("accepted VLAN metadata", flag)
 		}
 	}
 }

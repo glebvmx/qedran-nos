@@ -3,20 +3,23 @@
 set -euo pipefail
 umask 077
 src=$(pwd -P)
-inputs=$(realpath -e "${1:?input directory}")
+original=$(realpath -e "${1:?input directory}")
 out=$(realpath -e "${2:?artifact root}")
 version=$(cat VERSION)
 [[ $version =~ ^0\.1\.[0-9]+$ ]]
 test -z "$(git status --porcelain)"
 rev=$(git rev-parse HEAD)
 test "$rev" = "${EXPECTED_SHA:?reviewed SHA required}"
+work=$(mktemp -d "$out/work-XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+inputs="$work/inputs"
+mkdir "$inputs"
+cp -L "$original"/{rattler-ip,go1.27.5.linux-amd64.tar.gz,vmlinuz,e1000.ko.xz} "$inputs/"
 (cd "$inputs"; sha256sum --strict -c "$src/lab/inputs.sha256")
 dest="$out/$version"
 mkdir "$dest"
 printf '%s %s\n' "$version" "$rev" > "$dest/source"
 git ls-files -z -- go.mod '*.go' VERSION lab/build.sh lab/inputs.sha256 | xargs -0 sha256sum > "$dest/build-inputs.sha256"
-work=$(mktemp -d "$out/work-XXXXXXXX")
-trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$inputs/go1.27.5.linux-amd64.tar.gz" -C "$work"
 export GOROOT="$work/go" PATH="$work/go/bin:$PATH" CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOWORK=off GOENV=off
 export GOCACHE="$out/go-cache" GOMAXPROCS=2

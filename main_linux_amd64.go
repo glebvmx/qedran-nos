@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -45,6 +46,27 @@ type link struct {
 	index int
 }
 
+const packetAuxdata = 8 // linux/if_packet.h
+
+// The kernel may move a VLAN tag from Ethernet bytes to tpacket_auxdata.
+// Require a complete, untagged record, including for priority-tagged VLAN 0.
+func untagged(oob []byte, flags int) bool {
+	if flags&(syscall.MSG_CTRUNC|syscall.MSG_TRUNC) != 0 {
+		return false
+	}
+	msgs, err := syscall.ParseSocketControlMessage(oob)
+	if err != nil || len(msgs) != 1 {
+		return false
+	}
+	m := msgs[0]
+	if m.Header.Level != syscall.SOL_PACKET || m.Header.Type != packetAuxdata || len(m.Data) < 20 {
+		return false
+	}
+	const vlanValid = 1 << 4
+	const tpidValid = 1 << 6
+	return binary.NativeEndian.Uint32(m.Data)&(vlanValid|tpidValid) == 0
+}
+
 func openLink(i int, rx chan<- packet) (link, net.HardwareAddr) {
 	name := fmt.Sprintf("eth%d", i)
 	dev, err := net.InterfaceByName(name)
@@ -70,11 +92,13 @@ func openLink(i int, rx chan<- packet) (link, net.HardwareAddr) {
 	ioctl(syscall.SIOCGIFFLAGS)
 	req.flags |= syscall.IFF_UP
 	ioctl(syscall.SIOCSIFFLAGS)
+	must(syscall.SetsockoptInt(fd, syscall.SOL_PACKET, packetAuxdata, 1))
 	must(syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: all, Ifindex: dev.Index}))
 	go func() {
 		for {
 			buf := make([]byte, 2048)
-			n, from, err := syscall.Recvfrom(fd, buf, 0)
+			oob := make([]byte, syscall.CmsgSpace(20))
+			n, size, flags, from, err := syscall.Recvmsg(fd, buf, oob, 0)
 			if err == syscall.EINTR {
 				continue
 			}
@@ -83,6 +107,10 @@ func openLink(i int, rx chan<- packet) (link, net.HardwareAddr) {
 				return
 			}
 			if a, ok := from.(*syscall.SockaddrLinklayer); ok && a.Pkttype == syscall.PACKET_HOST {
+				if !untagged(oob[:size], flags) {
+					rx <- packet{port: i}
+					continue
+				}
 				rx <- packet{i, buf[:n], nil}
 			}
 		}
@@ -111,6 +139,9 @@ func run() {
 		defer close(lines)
 		for scanner.Scan() {
 			lines <- strings.TrimSpace(scanner.Text())
+		}
+		if err := scanner.Err(); err != nil {
+			fmt.Fprintln(os.Stderr, "console read error", err)
 		}
 	}()
 	fmt.Println("Rattler NOS lab ready")
