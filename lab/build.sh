@@ -2,16 +2,19 @@
 # Run once per version on a clean, isolated Linux amd64 stand.
 set -euo pipefail
 umask 077
-src=$(pwd -P)
 original=$(realpath -e "${1:?input directory}")
 out=$(realpath -e "${2:?artifact root}")
-version=$(cat VERSION)
-[[ $version =~ ^0\.1\.[0-9]+$ ]]
 test -z "$(git status --porcelain)"
 rev=$(git rev-parse HEAD)
 test "$rev" = "${EXPECTED_SHA:?reviewed SHA required}"
 work=$(mktemp -d "$out/work-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
+src="$work/src"
+mkdir "$src"
+git archive "$rev" | tar -xf - -C "$src"
+cd "$src"
+version=$(cat VERSION)
+[[ $version =~ ^0\.1\.[0-9]+$ ]]
 inputs="$work/inputs"
 mkdir "$inputs"
 cp -L "$original"/{rattler-ip,go1.27.5.linux-amd64.tar.gz,vmlinuz,e1000.ko.xz} "$inputs/"
@@ -19,8 +22,9 @@ cp -L "$original"/{rattler-ip,go1.27.5.linux-amd64.tar.gz,vmlinuz,e1000.ko.xz} "
 dest="$out/$version"
 mkdir "$dest"
 printf '%s %s\n' "$version" "$rev" > "$dest/source"
-git ls-files -z -- go.mod '*.go' VERSION lab/build.sh lab/inputs.sha256 | xargs -0 sha256sum > "$dest/build-inputs.sha256"
+sha256sum go.mod *.go VERSION lab/build.sh lab/inputs.sha256 > "$dest/build-inputs.sha256"
 tar -xzf "$inputs/go1.27.5.linux-amd64.tar.gz" -C "$work"
+unset GOFLAGS GOEXPERIMENT GODEBUG GOAMD64 GOOS GOARCH GOROOT GOPATH GO111MODULE GO_EXTLINK_ENABLED
 export GOROOT="$work/go" PATH="$work/go/bin:$PATH" CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOWORK=off GOENV=off
 export GOCACHE="$out/go-cache" GOMAXPROCS=2
 test "$(go env GOVERSION)" = go1.27.5

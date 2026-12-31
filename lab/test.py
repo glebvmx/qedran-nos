@@ -128,7 +128,7 @@ try:
         send(left, frame[:12] + struct.pack("!HH", 0x8100, tci) + frame[12:])
     if select.select([left, right], [], [], 1)[0]:
         raise AssertionError("VLAN tag crossed the untagged boundary")
-    command("show stats", "forwarded=8 ")
+    command("show stats", "forwarded=8 dropped=7")
     vm.stdin.write(b"poweroff\n")
     console(b"NOS shutdown")
     if vm.wait(timeout=20):
