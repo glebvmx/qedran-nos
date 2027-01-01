@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -106,7 +107,7 @@ func openLink(i int, rx chan<- packet) (link, net.HardwareAddr) {
 				rx <- packet{err: err}
 				return
 			}
-			if a, ok := from.(*syscall.SockaddrLinklayer); ok && a.Pkttype == syscall.PACKET_HOST {
+			if a, ok := from.(*syscall.SockaddrLinklayer); ok && (a.Pkttype == syscall.PACKET_HOST || a.Pkttype == syscall.PACKET_BROADCAST && n >= 14 && be.Uint16(buf[12:14]) == 0x0806) {
 				if !untagged(oob[:size], flags) {
 					rx <- packet{port: i}
 					continue
@@ -119,7 +120,7 @@ func openLink(i int, rx chan<- packet) (link, net.HardwareAddr) {
 }
 
 func run() {
-	cmd := exec.Command("/rattler-ip")
+	cmd := exec.Command("/packet-engine")
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	must(err)
@@ -133,6 +134,14 @@ func run() {
 	for i := range links {
 		links[i], r.mac[i] = openLink(i, rx)
 	}
+	r.send = func(port int, frame []byte) error {
+		l := links[port]
+		dst := syscall.SockaddrLinklayer{Ifindex: l.index, Halen: 6}
+		copy(dst.Addr[:], frame[:6])
+		return syscall.Sendto(l.fd, frame, 0, &dst)
+	}
+	timer := time.NewTicker(100 * time.Millisecond)
+	defer timer.Stop()
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(os.Stdin)
@@ -157,22 +166,14 @@ func run() {
 			fmt.Printf("%s\nnos> ", response)
 		case p := <-rx:
 			must(p.err)
-			port, frame, err := r.forward(p.port, p.bytes)
-			if err != nil && !errors.Is(err, rejected) {
-				panic(err)
-			}
-			if port < 0 {
+			err := r.receive(p.port, p.bytes, time.Now())
+			if errors.Is(err, rejected) {
 				r.dropped++
-				continue
+			} else {
+				must(err)
 			}
-			l := links[port]
-			dst := syscall.SockaddrLinklayer{Ifindex: l.index, Halen: 6}
-			copy(dst.Addr[:], frame[:6])
-			if syscall.Sendto(l.fd, frame, 0, &dst) != nil {
-				r.dropped++
-				continue
-			}
-			r.sent++
+		case <-timer.C:
+			must(r.tick(time.Now()))
 		}
 	}
 }

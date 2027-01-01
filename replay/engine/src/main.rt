@@ -1,0 +1,100 @@
+// Guest packet operations. One caller owns the routing table and neighbor timers.
+#![dialect(Rust)]
+
+use arp::{Packet, decode, encode_frame, frame_payload};
+use ethernet::parse;
+use rattler_ip::{IpAddr, Prefix, from_octets, lpm};
+use rattler_packet::{forward, parse as parse_ip};
+use std::io::{self, Read, Write};
+
+const UNTAGGED: u16 = 65535;
+
+fn addr(b: &[u8]) -> Option<(IpAddr, &[u8])> {
+    let (&family, tail) = b.split_first()?;
+    let n = match family { 4 => 4, 6 => 16, _ => return None };
+    let (a, rest) = tail.split_at_checked(n)?;
+    Some((from_octets(a)?, rest))
+}
+
+fn lookup(b: &[u8]) -> Option<Vec<u8>> {
+    let (dst, mut table) = addr(b)?;
+    let mut routes = Vec::new();
+    while !table.is_empty() {
+        let (ip, suffix) = addr(table)?;
+        let (&len, rest) = suffix.split_first()?;
+        routes.push(Prefix::new(ip, len)?);
+        table = rest;
+    }
+    let index = match lpm(&routes, dst) {
+        Some((i, _)) => i as u32,
+        None => u32::MAX,
+    };
+    Some(index.to_be_bytes().to_vec())
+}
+
+fn mac(b: &[u8]) -> u64 {
+    u64::from_be_bytes([0,0,b[0],b[1],b[2],b[3],b[4],b[5]])
+}
+
+fn dispatch(op: u8, b: &[u8]) -> Option<Vec<u8>> {
+    match op {
+        // Local MAC, local IPv4, peer IPv4, optional reply destination MAC.
+        1 if b.len() == 14 || b.len() == 20 => {
+            let reply = b.len() == 20;
+            encode_frame(Packet {
+                op: if reply { 2 } else { 1 },
+                sha: mac(b), spa: u32::from_be_bytes([b[6],b[7],b[8],b[9]]),
+                tha: if reply { mac(&b[14..]) } else { 0 },
+                tpa: u32::from_be_bytes([b[10],b[11],b[12],b[13]]),
+            }, UNTAGGED)
+        }
+        // Local MAC followed by an untagged Ethernet frame without FCS.
+        2 if b.len() >= 66 => {
+            let f = parse(&b[6..])?;
+            if f.tci.is_some() || f.ethertype != 0x0806 { return None; }
+            let body = frame_payload(&b[6..], mac(b), UNTAGGED);
+            let p = decode(&body)?;
+            if p.op == 2 && mac(&f.dst) != mac(b) { return None; }
+            Some(body)
+        }
+        9 => lookup(b),
+        // Validate, then advance exactly once before the host may queue a packet.
+        15 => {
+            let mut ip = b.to_vec();
+            let packet = parse_ip(&ip).ok()?;
+            if ip[0] >> 4 == 4 && rattler_forward::checksum(packet.header()) != 0 {
+                return None;
+            }
+            forward(&mut ip).ok()?;
+            Some(ip)
+        }
+        _ => None,
+    }
+}
+
+fn serve() -> io::Result<u8> {
+    let mut input = io::stdin().lock();
+    let mut output = io::stdout().lock();
+    loop {
+        let mut op = [0u8];
+        if input.read(&mut op)? == 0 { return Ok(0); }
+        let mut size = [0u8; 4];
+        input.read_exact(&mut size)?;
+        let n = u32::from_be_bytes(size) as usize;
+        if n > 8192 { return Ok(2); }
+        let mut body = vec![0u8; n];
+        input.read_exact(&mut body)?;
+        if let Some(data) = dispatch(op[0], &body) {
+            output.write_all(&[0])?;
+            output.write_all(&(data.len() as u32).to_be_bytes())?;
+            output.write_all(&data)?;
+        } else {
+            output.write_all(&[1,0,0,0,0])?;
+        }
+        output.flush()?;
+    }
+}
+
+fn main() -> u8 {
+    serve().unwrap_or(1)
+}

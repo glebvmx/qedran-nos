@@ -2,7 +2,11 @@
 
 [Run the current lab](README.md#run) · [Milestones](ROADMAP.md) · [Kernel experiment](kernel/README.md)
 
-## Known working state
+## Current guest
+
+[0.2.0-alpha.1](lab/RESULTS.md) adds interface addresses, static IP gateways and automatic ARP. Reuse the retained image and worker by their digests. Run the [two-port test](README.md#run) with `--arp`. The port identities last for one boot. An address change flushes its port and cancels queued packets whose source or destination falls in that prefix. Route changes cancel queued packets to the changed prefix. Do not add runtime hotplug without fencing old input and timers.
+
+## 0.1.0 baseline
 
 The 0.1.0 image was built from [72e8331](https://github.com/glebvmx/rattler-nos/commit/72e83310ce5c009d39554de4ff0955fe81d79f42). [PR #1](https://github.com/glebvmx/rattler-nos/pull/1) merged as [8c1099b](https://github.com/glebvmx/rattler-nos/commit/8c1099b4997cb84c7d03d574e67c717f3389dbf4) with the same tree. The original build, four unit tests and two-port QEMU TCG check passed. The saved transcript records eight exact IP frames and seven drops. No KVM result or local transport endpoint was established.
 
@@ -25,14 +29,13 @@ The [recorded results](replay/README.md#stand-results) cover a single static
 IPv4 next hop. Reuse those pinned outputs. The running 0.1.0 guest still
 uses its original IP 0.6.0 worker and fixed MACs.
 
-Next, connect interface addresses and static gateways to the packet path.
-Keep one writer, preserve fixed-MAC commands and cancel pending tickets on
-withdrawal or port replacement. Extend the per-neighbor resolver beyond
-the single slot in the replay before serving arbitrary on-link neighbors.
+The live guest uses a separate [packet engine](replay/engine/src/main.rt).
+The Go adapter manages multiple outstanding neighbors. Preserve the isolated
+replay as an independent single-slot reference.
 
 ## Parallel work and blockers
 
 - [ICMP](https://github.com/glebvmx/rattler-icmp/blob/main/HANDOFF.md) supplies the ICMPv6 boundary for [NDP](https://github.com/glebvmx/rattler-ndp/blob/main/HANDOFF.md). Wait for pinned, verified versions before integrating them. Validate IPv4 headers before sending any error, including for expired TTL.
 - [UDP](https://github.com/glebvmx/rattler-udp/blob/main/HANDOFF.md) and [TCP](https://github.com/glebvmx/rattler-tcp/blob/main/HANDOFF.md) are separate projects. Neither is required in the static 0.2.0 guest.
-- The test account lacked access to /dev/kvm during the documentation audit. Verify access before scheduling the KVM run. Stage the guest source and build prerequisites separately. Do not replace the host kernel.
+- The test account still lacks access to /dev/kvm. Verify access before scheduling the KVM run. Stage the guest source and build prerequisites separately. Do not replace the host kernel.
 - Retain 0.1.0 until both acceleration modes pass the [acceptance sequence](ROADMAP.md#integration-sequence). Verify the exact reviewed commit, stand results, merged tree and any required post-merge checks. Reserve one new version per changed build input set. Documentation alone does not change VERSION.

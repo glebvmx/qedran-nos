@@ -2,22 +2,23 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/netip"
-	"slices"
 	"strings"
+	"time"
 )
 
 const maxRoutes = 256
 
 var be = binary.BigEndian
-var rejected = errors.New("IP operation rejected")
+var rejected = errors.New("packet operation rejected")
 
-// One owner serializes all exchanges with the pinned rattler-ip worker.
+// One owner serializes all exchanges with the pinned packet worker.
 type worker struct {
 	in  io.Writer
 	out io.Reader
@@ -50,15 +51,21 @@ func (w worker) call(op byte, body []byte) ([]byte, error) {
 	return result, err
 }
 
-type route struct {
-	prefix   netip.Prefix
-	port     int
-	neighbor net.HardwareAddr
-}
+//go:embed VERSION
+var version string
+
+//go:embed replay/inputs.sha256
+var modules string
+
+//go:embed lab/inputs.sha256
+var inputs string
+
 type router struct {
 	worker        worker
 	mac           [2]net.HardwareAddr
 	routes        []route
+	neighbors     map[neighborKey]*neighbor
+	send          func(int, []byte) error
 	sent, dropped uint64
 }
 
@@ -94,12 +101,27 @@ func (r *router) lookup(ip netip.Addr) (int, error) {
 func validMAC(a net.HardwareAddr) bool {
 	return len(a) == 6 && a[0]&1 == 0 && !bytes.Equal(a, make([]byte, 6))
 }
-func (e route) String() string {
-	return fmt.Sprintf("%s eth%d %s", e.prefix, e.port, e.neighbor)
+func (r *router) peerMAC(m net.HardwareAddr) bool {
+	return validMAC(m) && !bytes.Equal(m, r.mac[0]) && !bytes.Equal(m, r.mac[1])
 }
+
 func (r *router) command(line string) (string, error) {
 	f := strings.Fields(line)
 	switch strings.Join(f, " ") {
+	case "show version":
+		return "Rattler NOS " + strings.TrimSpace(version), nil
+	case "show modules":
+		var rows []string
+		for _, line := range strings.Split(modules+inputs, "\n") {
+			if strings.Contains(line, "  rattler_ip-") || strings.Contains(line, "  rattler-switch-") || strings.Contains(line, "  rattler-arp-") || strings.HasSuffix(line, "  packet-engine") {
+				rows = append(rows, line)
+			}
+		}
+		return strings.Join(rows, "\n"), nil
+	case "show interfaces":
+		return r.interfaces(), nil
+	case "show arp", "show neighbors":
+		return r.showARP(), nil
 	case "show ports":
 		return fmt.Sprintf("eth0 %s\neth1 %s", r.mac[0], r.mac[1]), nil
 	case "show stats":
@@ -111,10 +133,22 @@ func (r *router) command(line string) (string, error) {
 		}
 		return strings.Join(append(rows, fmt.Sprintf("%d routes", len(rows))), "\n"), nil
 	case "help":
-		return "show ports | show routes | show stats | lookup IP | add PREFIX eth0|eth1 MAC | del PREFIX | poweroff", nil
+		return "show ports|interfaces|routes|arp|neighbors|stats|version|modules | address add|del PORT CIDR | route add PREFIX via IP PORT | add PREFIX PORT MAC | del PREFIX | lookup IP | poweroff", nil
 	}
 	if len(f) == 2 && f[0] == "lookup" {
 		a, err := netip.ParseAddr(f[1])
+		if err == nil && a.Is6() && a.IsLinkLocalUnicast() {
+			port := portIndex(a.Zone())
+			if port < 0 {
+				return "error link-local scope", nil
+			}
+			for _, e := range r.routes {
+				if e.connected() && e.port == port && e.prefix.Contains(a.WithZone("")) {
+					return e.String(), nil
+				}
+			}
+			return "no route", nil
+		}
 		if err != nil || a.Zone() != "" {
 			return "error address", nil
 		}
@@ -127,37 +161,13 @@ func (r *router) command(line string) (string, error) {
 		}
 		return r.routes[i].String(), nil
 	}
-	if !(len(f) == 2 && f[0] == "del" || len(f) == 4 && f[0] == "add") {
-		return "error command (try help)", nil
+	if len(f) == 4 && f[0] == "address" && (f[1] == "add" || f[1] == "del") {
+		return r.configureAddress(f[1], f[2], f[3]), nil
 	}
-	p, err := netip.ParsePrefix(f[1])
-	if err != nil || p != p.Masked() {
-		return "error canonical prefix required", nil
+	if len(f) > 0 {
+		return r.configureRoute(f), nil
 	}
-	i := slices.IndexFunc(r.routes, func(e route) bool { return e.prefix == p })
-	if f[0] == "del" {
-		if i < 0 {
-			return "no route", nil
-		}
-		r.routes = slices.Delete(r.routes, i, i+1)
-		return "deleted", nil
-	}
-	if i >= 0 {
-		return "error duplicate prefix", nil
-	}
-	if len(r.routes) >= maxRoutes {
-		return "error table full", nil
-	}
-	port := slices.Index([]string{"eth0", "eth1"}, f[2])
-	if port < 0 {
-		return "error port", nil
-	}
-	mac, err := net.ParseMAC(f[3])
-	if err != nil || !validMAC(mac) || bytes.Equal(mac, r.mac[0]) || bytes.Equal(mac, r.mac[1]) {
-		return "error neighbor", nil
-	}
-	r.routes = append(r.routes, route{p, port, mac})
-	return "added", nil
+	return "error command (try help)", nil
 }
 
 // Trim minimum Ethernet padding before the Rattler parser checks the exact IP length.
@@ -194,47 +204,76 @@ func datagram(frame []byte) []byte {
 	}
 	return ip[:size]
 }
-func (r *router) forward(ingress int, frame []byte) (int, []byte, error) {
+
+// All ingress, timers and CLI changes run on one goroutine.
+func (r *router) receive(ingress int, frame []byte, now time.Time) error {
+	if len(frame) < 14 || !r.peerMAC(frame[6:12]) {
+		return rejected
+	}
+	if be.Uint16(frame[12:14]) == 0x0806 {
+		return r.arp(ingress, frame, now)
+	}
 	ip := datagram(frame)
-	if ip == nil || !bytes.Equal(frame[:6], r.mac[ingress]) || !validMAC(frame[6:12]) {
-		return -1, nil, nil
-	}
-	view, err := r.worker.call(14, ip)
-	if err != nil {
-		return -1, nil, err
-	}
-	tag, n := byte(4), 4
-	if ip[0]>>4 == 6 {
-		tag, n = 6, 16
-	}
-	offset := 2*(n+1) + 3
-	if len(view) != offset+len(ip) || view[0] != tag || view[n+1] != tag || !bytes.Equal(view[offset:], ip) {
-		return -1, nil, errors.New("invalid IP view")
-	}
-	src, _ := netip.AddrFromSlice(view[1 : 1+n])
-	dst, _ := netip.AddrFromSlice(view[n+2 : 2*n+2])
-	if !src.IsGlobalUnicast() || !dst.IsGlobalUnicast() || src.Is4In6() || dst.Is4In6() {
-		return -1, nil, nil
-	}
-	index, err := r.lookup(dst)
-	if err != nil || index < 0 {
-		return -1, nil, err
-	}
-	e := r.routes[index]
-	if e.port == ingress {
-		return -1, nil, nil
+	if ip == nil || !bytes.Equal(frame[:6], r.mac[ingress]) {
+		return rejected
 	}
 	next, err := r.worker.call(15, ip)
 	if err != nil {
-		return -1, nil, err
+		return err
 	}
 	if len(next) != len(ip) {
-		return -1, nil, errors.New("invalid hop reply")
+		return errors.New("invalid hop reply")
+	}
+	start, width := 12, 4
+	if ip[0]>>4 == 6 {
+		start, width = 8, 16
+	}
+	src, _ := netip.AddrFromSlice(ip[start : start+width])
+	dst, _ := netip.AddrFromSlice(ip[start+width : start+2*width])
+	if !host(src) || !host(dst) || src.IsLinkLocalUnicast() || dst.IsLinkLocalUnicast() || r.localIP(src, ingress) || r.localIP(dst, ingress) {
+		return rejected
+	}
+	for _, c := range r.routes {
+		if !c.connected() {
+			continue
+		}
+		if c.prefix.Contains(dst) && !usable(c.prefix, dst) || c.prefix.Contains(src) && !usable(c.prefix, src) {
+			return rejected
+		}
+	}
+	index, err := r.lookup(dst)
+	if err != nil {
+		return err
+	}
+	if index < 0 {
+		return rejected
+	}
+	e := r.routes[index]
+	if e.port == ingress {
+		return rejected
 	}
 	out := make([]byte, 14+len(next))
-	copy(out, e.neighbor)
 	copy(out[6:], r.mac[e.port])
 	copy(out[12:14], frame[12:14])
 	copy(out[14:], next)
-	return e.port, out, nil
+	if e.neighbor != nil {
+		return r.transmit(e.port, e.neighbor, out)
+	}
+	if !dst.Is4() {
+		return rejected
+	} // NDP is a separate milestone.
+	peer := e.gateway
+	if e.connected() {
+		peer = dst
+	}
+	return r.resolve(neighborKey{e.port, peer}, e.local, src, dst, out, now)
+}
+
+func (r *router) transmit(port int, mac net.HardwareAddr, frame []byte) error {
+	copy(frame, mac)
+	if r.send(port, frame) != nil {
+		return rejected
+	}
+	r.sent++
+	return nil
 }

@@ -4,43 +4,60 @@ Research router for an isolated Linux VM. The first milestone is static IPv4 and
 
 [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Engineering handoff](HANDOFF.md) · [Minimal guest kernel](kernel/README.md)
 
-**Current lab image 0.1.0** It uses fixed next-hop MACs and the IP worker. The 0.2.0 plan adds neighbor discovery and ICMP for static routes. The instructions below apply to the existing 0.1.0 image.
+**0.2.0-alpha.1** adds interface addresses, connected prefixes, static IP gateways and IPv4 ARP. See the [lab record](lab/RESULTS.md) for pinned artifacts. [0.1.0](HANDOFF.md) is the fixed-MAC baseline.
 
 ## Lab profile
 
-Only use this experimental guest on isolated links. It boots a Linux kernel and an initramfs directly in QEMU, without a disk or host network. Two e1000 ports connect to a Go PID 1 via AF_PACKET. Linux owns no IP addresses on those ports. The CLI and all packets share a single writer. Routes are volatile and select a port and a fixed next-hop MAC. A reboot clears the table.
+Only use this experimental guest on isolated links. QEMU boots Linux and an initramfs without a disk or host network. Two e1000 ports connect to Go PID 1 via AF_PACKET. Linux owns no IP addresses on the ports. One event loop owns the console, routes, timers, neighbor records and packet output. Configuration is volatile. Port identities are fixed until shutdown. Restart the guest to replace a port or recover from a stalled worker.
 
-The unmodified [rattler-ip 0.6.0 worker](https://github.com/glebvmx/rattler-ip/blob/611a1ca292c5351f62732418ceba5be52feb767c/driver/src/main.rt) performs packet parsing (14), longest-prefix search (9), hop decrement and IPv4 checksum handling (15). Its executable must match the [AnTT verdict digest](https://github.com/glebvmx/rattler-ip/blob/611a1ca292c5351f62732418ceba5be52feb767c/ci/stand/proofs.sha256). The existing proofs cover individual IP operations. The Go adapter, worker framing, CLI and guest are outside their scope.
+The [packet worker](replay/engine/src/main.rt) links Switch Ethernet 0.1.11, IP 0.6.5 and ARP 1.4.0. It checks and encodes ARP frames, searches prefixes and validates and advances IP datagrams. The host owns ARP policy and the bounded queue. The AnTT results cover the individual library operations. They give no end-to-end guarantee for the driver, Go state machine, guest or network.
 
-The lab supports up to 256 canonical prefixes and an IP MTU of 1500. It drops same-port forwarding, misses, invalid IPv4 checksums, expired hops, IPv4 options and fragments. Use plain IPv6 base headers only. There is no ARP, NDP, dynamic routing, ICMP error generation, local endpoint, congestion control or persistent configuration yet. A stalled worker can stall the lab. Restart the VM to recover.
+Up to 256 canonical prefixes share the routing table. Each address owns its connected route. Connected networks must be disjoint except for IPv6 link-local networks scoped by port. Use a gateway of the same family on the chosen port. Delete dependent routes before removing an address. A fixed MAC bypasses discovery. IPv6 gateway entries support configuration and lookup only until NDP is integrated. Use fixed MACs for IPv6 transit. Local sockets, ICMP generation and dynamic routing remain out of scope.
+
+ARP resolves the destination on a connected route and the gateway on a static route. Each port allows 64 neighbors and one queued packet per unresolved IPv4 address. A miss sends a request immediately, with up to two retries one second apart. The datagram expires after three seconds. A matching unicast reply releases it once. A binding expires after five seconds without refresh on use. The router answers on-link requests for its own address without learning from them. ARP provides no authentication. Route edits cancel queued traffic to the changed prefix. Address edits also flush that port and cancel packets from the affected prefix. The forwarded counter excludes ARP traffic. Rejections, cancelled packets and timeouts count as drops.
+
+The IP MTU is 1500. The guest rejects VLANs, same-port transit, local destinations, misses, invalid IPv4 checksums, expired hops, IPv4 options and fragments. Use plain IPv6 base headers.
 
 ## Run
 
 Use Linux amd64, QEMU with TCG and a trusted existing artifact directory. Set MANIFEST_SHA256 to the independently recorded digest of SHA256SUMS. Use the accompanying kernel and initramfs together.
 
 ```sh
-export MANIFEST_SHA256=b55955f821aeeb3506ca2770347710d8077ac57472ec5994957cf8d5328b1deb
-lab/boot.sh /path/to/artifacts/0.1.0
+export MANIFEST_SHA256=ce2da4fb7a3ffa1bf2aa7ca67d48e6095b89dbaa26a1e7190bb6071c6734fda5
+lab/boot.sh /path/to/artifacts/0.2.0-alpha.1
 ```
 
 At the serial console try these commands.
 
 ```text
+show version
+show modules
 show ports
-add 198.51.100.0/24 eth1 02:00:00:00:00:12
+address add eth0 192.0.2.1/24
+address add eth1 198.51.100.1/24
+show interfaces
+route add 203.0.113.0/24 via 198.51.100.2 eth1
+lookup 203.0.113.9
+show arp
+address add eth0 fe80::1/64
+lookup fe80::2%eth0
 add 2001:db8:1::/48 eth0 02:00:00:00:00:11
 show routes
 lookup 198.51.100.9
 lookup 2001:db8:1::7
-del 198.51.100.0/24
+route del 203.0.113.0/24
+address del eth1 198.51.100.1/24
+del 2001:db8:1::/48
 show stats
 poweroff
 ```
 
-For the automated check run `python3 lab/test.py /path/to/artifacts/0.1.0`. It connects two anonymous socket pairs to QEMU. The test generates IP packets with opaque payloads, including protocol numbers for TCP, UDP and ICMP. It checks exact bytes in both directions and compares drop counters. It does not establish transport sessions.
+For the automated check run `python3 lab/test.py /path/to/artifacts/0.2.0-alpha.1 --arp`. It connects two anonymous socket pairs to QEMU. The test generates IP packets with opaque payloads, including protocol numbers for TCP, UDP and ICMP. It checks exact bytes in both directions and compares drop counters. It does not establish transport sessions.
 
 ## Build on the stand
 
-Keep inputs and outputs outside the checkout. Supply the [four pinned files](lab/inputs.sha256) from retained artifacts, including the original worker, Go archive and matching Debian kernel and module (6.12.122+deb13-amd64). The build needs Bash, Git, GNU cpio, xz, gzip and coreutils. It never downloads dependencies. No binaries are stored in this repository.
+Keep inputs and outputs outside the checkout. Supply the [four pinned files](lab/inputs.sha256) from retained artifacts, including the retained packet-engine, Go archive and matching Debian kernel and module (6.12.122+deb13-amd64). The build needs Bash, Git, GNU cpio, xz, gzip and coreutils. It never downloads dependencies. No binaries are stored in this repository.
+
+For a changed packet engine, follow the [pinned input procedure](replay/README.md#building-a-new-candidate) with a fourth argument `engine` to `replay/check`. Reserve the worker separately, verify its verdict and pin that executable in `lab/inputs.sha256` before packaging. Only the worker enters the guest. Keep compilers on the stand.
 
 After checking the version registry and reviewing the exact commit, reserve the next free version for changed inputs in VERSION. For a new version only, set EXPECTED_SHA and run `lab/build.sh /path/to/inputs /path/to/artifacts`. The caller must hold the stand lock for the entire build. The script reserves a fresh directory, writes source and input digests before compiling, and prints the manifest digest. Retain that pin with the run. Reuse the original bytes for subsequent boots. Never delete the version directory to retry.

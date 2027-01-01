@@ -7,6 +7,11 @@ root=$PWD
 inputs=$(realpath -e "${1:?pinned inputs directory}")
 cache=$(realpath -e "${2:?private Bazel repository cache}")
 run=$(realpath -m "${3:?fresh output directory}")
+case ${4:-replay} in
+    replay) target=//:replay; binary=bazel-bin/replay ;;
+    engine) target=//engine:engine; binary=bazel-bin/engine/engine ;;
+    *) exit 2 ;;
+esac
 rev=$(git rev-parse HEAD)
 test "$rev" = "${EXPECTED_SHA:?set the reviewed commit}"
 test -z "$(git status --porcelain)"
@@ -36,6 +41,10 @@ test "$(go env GOVERSION)" = "go$GO_VERSION"
 test -z "$(gofmt -l *.go replay/*.go)"
 go vet ./...
 go test -count=1 .
+sha256sum VERSION replay/{inputs.sha256,MODULE.bazel,check} > "$run/build-inputs.sha256"
+if [[ $target == //engine:engine ]]; then
+    sha256sum replay/engine/{BUILD.bazel,src/main.rt,proofs/Lib.antt} >> "$run/build-inputs.sha256"
+fi
 cd replay
 cp "$run/MODULE.bazel.lock" .
 # The default @antt_src would build AnTT again. Expose the pinned executable only.
@@ -57,7 +66,7 @@ BUILD
     --override_repository="rattle++antt_src+antt_src=$run/antt" \
     --override_module="rattle=$RATTLE_ROOT" --repository_cache="$cache" --distdir="$inputs" \
     --incompatible_strict_action_env --sandbox_default_allow_network=false \
-    --repository_disable_download --color=no --curses=no //:replay
+    --repository_disable_download --color=no --curses=no "$target"
 cmp bazel-bin/external/rattle+/rattle "$RATTLE_ROOT/build/rattle"
 # The replay verdict runs through Rattle. Bazel may never materialize the
 # standalone AnTT target, so verify and exercise its staged input directly.
@@ -65,9 +74,9 @@ cmp "$run/antt/original" "$RATTLE_ROOT/build/cargo/release/antt"
 mkdir "$run/antt-cache"
 ANTT_CACHE_DIR="$run/antt-cache" "$run/antt/original" check -j 2 "$inputs/antt/lib/src" |
     tee "$run/antt-std.log"
-cmp bazel-bin/replay bazel-bin/replay.verdict
+cmp "$binary" "$binary.verdict"
 # With axioms = [] rules.bzl declares no list. Reject an unexpected list.
-test ! -e bazel-bin/replay.verdict.axioms
+test ! -e "$binary.verdict.axioms"
 # Check the released library artifacts separately from the consumer verdict.
 {
     tar xOf "$ip" rattler_ip-0.6.5/ci/stand/proofs.sha256 |
@@ -79,8 +88,9 @@ test ! -e bazel-bin/replay.verdict.axioms
 } > "$run/libraries.sha256"
 test "$(wc -l < "$run/libraries.sha256")" -eq 15
 sha256sum --strict -c "$run/libraries.sha256"
-export NOS_REPLAY="$PWD/bazel-bin/replay"
-test -x "$NOS_REPLAY"
-go test -count=1 -v .
-sha256sum bazel-bin/replay{,.theorem,.verdict} > "$run/consumer.sha256"
+test -x "$binary"
+sha256sum "$binary"{,.theorem,.verdict} > "$run/consumer.sha256"
 cat "$run/consumer.sha256"
+if [[ $target == //:replay ]]; then
+    NOS_REPLAY="$PWD/$binary" go test -count=1 -v .
+fi

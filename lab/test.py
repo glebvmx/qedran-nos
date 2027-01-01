@@ -9,6 +9,9 @@ import sys
 import time
 from pathlib import Path
 
+if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--arp"]):
+    raise SystemExit("usage: test.py ARTIFACTS [--arp]")
+
 ports = [socket.socketpair() for _ in range(2)]
 fds = [b.fileno() for _, b in ports]
 vm = subprocess.Popen(
@@ -129,6 +132,9 @@ try:
     if select.select([left, right], [], [], 1)[0]:
         raise AssertionError("VLAN tag crossed the untagged boundary")
     command("show stats", "forwarded=8 dropped=7")
+    if sys.argv[2:] == ["--arp"]:
+        from arp import check
+        check(left, right, command, send, receive, wire, mac, packet)
     vm.stdin.write(b"poweroff\n")
     console(b"NOS shutdown")
     if vm.wait(timeout=20):
@@ -137,6 +143,10 @@ try:
 finally:
     if vm.poll() is None:
         vm.terminate()
-        vm.wait(timeout=10)
+        try:
+            vm.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            vm.kill()
+            vm.wait()
     left.close()
     right.close()
