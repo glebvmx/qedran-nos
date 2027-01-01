@@ -1,4 +1,13 @@
-# Rattler NOS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/qedran-dark.svg">
+  <img src="assets/qedran-light.svg" width="360" alt="QEDRAN — Quod Erat Demonstrandum.">
+</picture>
+
+# Qedran NOS
+
+[Qedran](https://github.com/glebvmx/rattler) · **Designed for AI. Verified by mathematics.**
+
+Результаты AnTT ограничены указанными свойствами и допущениями. Полная корректность компилятора остаётся открытым вопросом.
 
 [English](README.md) · [Дорожная карта](ROADMAP.md) · [Передача работы](HANDOFF.md) · [Ядро гостевой ВМ](kernel/README.md)
 

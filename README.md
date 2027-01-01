@@ -1,6 +1,15 @@
-# Rattler NOS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/qedran-dark.svg">
+  <img src="assets/qedran-light.svg" width="360" alt="QEDRAN — Quod Erat Demonstrandum.">
+</picture>
 
-Research router for an isolated Linux VM. The first milestone is static IPv4 and IPv6 forwarding between two virtual Ethernet ports. The forwarding primitives come from Rattler. Go connects the serial CLI, the port sockets and the worker.
+# Qedran NOS
+
+[Qedran](https://github.com/glebvmx/rattler) · **Designed for AI. Verified by mathematics.**
+
+AnTT results apply only to the stated properties and assumptions. Full compiler correctness remains open.
+
+Research router for an isolated Linux VM. The first milestone is static IPv4 and IPv6 forwarding between two virtual Ethernet ports. The forwarding primitives come from Qedran. Go connects the serial CLI, the port sockets and the worker.
 
 [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Engineering handoff](HANDOFF.md) · [Minimal guest kernel](kernel/README.md)
 
