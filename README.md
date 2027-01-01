@@ -11,7 +11,7 @@ AnTT results apply only to the stated properties and assumptions. Full compiler 
 
 Research router for an isolated Linux VM. The first milestone is static IPv4 and IPv6 forwarding between two virtual Ethernet ports. The forwarding primitives come from Qedran. Go connects the serial CLI, the port sockets and the worker.
 
-[Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Engineering handoff](HANDOFF.md) · [Minimal guest kernel](kernel/README.md)
+[Roadmap](ROADMAP.md) · [Engineering handoff](HANDOFF.md) · [Minimal guest kernel](kernel/README.md)
 
 **0.2.0-alpha.1** adds interface addresses, connected prefixes, static IP gateways and IPv4 ARP. See the [lab record](lab/RESULTS.md) for pinned artifacts. [0.1.0](HANDOFF.md) is the fixed-MAC baseline.
 
