@@ -17,17 +17,18 @@ python3 lab/test.py "$ARTIFACTS"
 
 Stop on a missing artifact or digest mismatch. Recover the original bundle by its pin. The old image needs its own Debian kernel, initramfs, e1000 and TCG boot script. Keep them together for rollback.
 
-## First implementation PR
+## First offline integration
 
-Prove the module boundary before changing the guest. Build a small external Bazel consumer against the three original archives below. Verify each SHA-256 first. Pin the compiler and AnTT from the matching [toolchain manifest](https://github.com/glebvmx/rattler-ip/blob/v0.6.0/ci/stand/compiler.sha256). Check transitive Bazel dependency resolution from the consumer root, including the STP and ACL archive overrides declared by Switch.
+[PR #3](https://github.com/glebvmx/rattler-nos/pull/3) exercised the standalone
+[Ethernet, IP and ARP consumer](replay/README.md) on the isolated stand.
+The [recorded results](replay/README.md#stand-results) cover a single static
+IPv4 next hop. Reuse those pinned outputs. The running 0.1.0 guest still
+uses its original IP 0.6.0 worker and fixed MACs.
 
-| Source archive | SHA-256 | Consumer entry point |
-| --- | --- | --- |
-| [IP 0.6.0](https://github.com/glebvmx/rattler-ip/releases/tag/v0.6.0) | `60ab94a815b60d52411190e1a29a7a72fb7a3cd3775e471883990af17fd0837c` | `@rattler_ip//:rattler_ip`, packet and forward targets |
-| [ARP 1.3.2](https://github.com/glebvmx/rattler-arp/releases/tag/v1.3.2) | `4236173e5ad86cdb644b20662969eb240489f7cb2a23eb99469a7daae0de3b00` | `@rattler_arp//:arp` |
-| [Switch 0.1.11](https://github.com/glebvmx/rattler-switch/releases/tag/v0.1.11) | `b7f070a7e209802fe784e06348271fb5aba2b7c01b538c810cedf734ba0530bd` | `@rattler_switch//ethernet:ethernet` |
-
-Replay one cold IPv4 next hop, one cache hit, one expired binding and one route withdrawal. Compare against an independent Go trace before permitting output on an isolated link. A pending packet must complete or cancel once. Do not decrement its TTL again on resolution. Keep one owner for transmission. The ARP SDK has fixed peer slots, so use the library directly for arbitrary on-link neighbors.
+Next, connect interface addresses and static gateways to the packet path.
+Keep one writer, preserve fixed-MAC commands and cancel pending tickets on
+withdrawal or port replacement. Extend the per-neighbor resolver beyond
+the single slot in the replay before serving arbitrary on-link neighbors.
 
 ## Parallel work and blockers
 
