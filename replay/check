@@ -59,7 +59,12 @@ BUILD
     --incompatible_strict_action_env --sandbox_default_allow_network=false \
     --repository_disable_download --color=no --curses=no //:replay
 cmp bazel-bin/external/rattle+/rattle "$RATTLE_ROOT/build/rattle"
-cmp bazel-bin/external/rattle++antt_src+antt_src/bin/antt "$RATTLE_ROOT/build/cargo/release/antt"
+# The replay verdict runs through Rattle. Bazel may never materialize the
+# standalone AnTT target, so verify and exercise its staged input directly.
+cmp "$run/antt/original" "$RATTLE_ROOT/build/cargo/release/antt"
+mkdir "$run/antt-cache"
+ANTT_CACHE_DIR="$run/antt-cache" "$run/antt/original" check -j 2 "$inputs/antt/lib/src" |
+    tee "$run/antt-std.log"
 cmp bazel-bin/replay bazel-bin/replay.verdict
 # With axioms = [] rules.bzl declares no list. Reject an unexpected list.
 test ! -e bazel-bin/replay.verdict.axioms

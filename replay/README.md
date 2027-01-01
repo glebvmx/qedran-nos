@@ -11,7 +11,7 @@ prevents a second admission. The replay accepts only a solicited reply from
 the configured gateway on that link. Withdrawal is terminal for this trace.
 This is a fixed test topology, with no route changes besides withdrawal.
 
-## Stand check
+## Building a new candidate
 
 Use an isolated Linux x86-64 AVX2 stand under its exclusive lock. Use a clean
 checkout of the reviewed commit, a private populated Bazel repository cache
@@ -33,8 +33,9 @@ separate. Never run concurrent builds for the same candidate.
 EXPECTED_SHA="$REVIEWED_COMMIT" replay/check /path/to/inputs /path/to/cache /path/to/new-run
 ```
 
-The check runs Bazel in batch mode with downloads disabled. It uses the pinned
-AnTT executable in place of building the tool from source. It checks the
+The check runs Bazel in batch mode with downloads disabled. The Rattle compiler
+checks the replay verdict. An independent invocation of the pinned AnTT
+executable checks its standard library in an empty cache. It checks the
 consumer against its verdict and the contract, theorem and typing digests
 of five library targets against their release manifests. The Rust dialect
 driver has no functional theorem about its queue. The Go tests compare the
@@ -44,9 +45,40 @@ TTL, expiry, retry deadlines, cancellation and refusal cases. A plain
 
 The run retains the revision, dependency lock, library and consumer digests
 and Bazel outputs. Preserve the console log and the independently recorded
-digest of the checked executable. To repeat only the comparison, verify
-that digest and run `NOS_REPLAY=/absolute/path/to/replay go test -count=1 -v ./replay`
-with the same Go toolchain and source.
+digest of the checked executable. Never publish the toolchain or binaries.
+
+## Stand results
+
+On 2027-01-01 the isolated Linux amd64 stand built the consumer once from
+[fa14bfe](https://github.com/glebvmx/rattler-nos/commit/fa14bfef5a2064bab968af186b47826635c6be55)
+with Bazel 9.3.1, Go 1.27.5 and the [pinned inputs](inputs.sha256).
+This run used Rattler 625e6aa, Switch 0.1.11, IP 0.6.5 and ARP 1.4.0.
+STP 0.1.0 and ACL 0.0.2 were transitive module overrides.
+
+- The executable matched the verdict byte for byte. All 15 library digests
+  matched the published manifests. No extra axioms were requested.
+- The original check stopped after the successful build because it expected
+  a separate AnTT output under bazel-bin. The checks resumed on the retained
+  artifacts. Standalone AnTT checked 85 standard library modules and accepted
+  2,178 declarations with zero rejections or holes.
+- All four existing Go tests and all five replay comparisons passed. The
+  latter cover 33 events including expiry, late replies, cancellation, timeout,
+  retry, invalid input and EOF with a pending ticket.
+- A separate eight-event check compared 60-byte Ethernet II frames carrying
+  ARP and UDP/IPv4, including a changed gateway MAC and a late reply after
+  withdrawal. All 384 output bytes matched. No traffic was sent to a network.
+
+To repeat the comparisons on the stand under the lock, use the reviewed
+source, its Go toolchain and the original run directory. Verify the
+[retained output digests](outputs.sha256) before executing anything.
+
+```sh
+set -eu
+pins="$PWD/replay/outputs.sha256"
+out="${RUN:?original run directory}/src/replay"
+(cd "$out" && sha256sum --strict -c "$pins")
+GOFLAGS= GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY=off NOS_REPLAY="$out/bazel-bin/replay" go test -count=1 -v ./replay
+```
 
 ## Trace format
 
