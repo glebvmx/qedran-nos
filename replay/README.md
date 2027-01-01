@@ -57,4 +57,5 @@ Operations 3 and 4 withdraw the route and poll a timer with empty bodies.
 Records above 1514 bytes, backward time and malformed commands stop replay.
 Each output is a result byte, length (u16) and optional frame. Values 0–5
 mean ignored, ARP request, forwarded, cancelled, waiting and timed out.
-Only requests and forwarded packets carry a frame.
+Only requests and forwarded packets carry a frame. EOF with an unresolved
+ticket fails with exit code 4.

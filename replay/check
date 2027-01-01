@@ -25,11 +25,11 @@ tar xf "$ip" --strip-components=1 -C "$run" rattler_ip-0.6.5/ci/{rattle-tree,sta
 source "$run/ci/stand/toolchain"
 source "$run/ci/rattle-tree"
 export RATTLE_ROOT="$inputs/rattle"
-for dir in antt x86-model; do
-    test -d "$inputs/$dir"
-done
 check_rattle_tree
+RATTLE_ROOT="$inputs/antt" RATTLE_TREE=622e065c08bc3f4300aabff45c91902fb0d28b38 check_rattle_tree
+RATTLE_ROOT="$inputs/x86-model" RATTLE_TREE=ca1080aea66ff4a43dda093c83d6b48c7a045473 check_rattle_tree
 tar xzf "$inputs/go1.27.5.linux-amd64.tar.gz" -C "$run"
+unset GOFLAGS GOEXPERIMENT GODEBUG GOAMD64 GOOS GOARCH GOROOT GOPATH GO111MODULE GO_EXTLINK_ENABLED
 export GOROOT="$run/go" PATH="$run/go/bin:$PATH" GOTOOLCHAIN=local GOENV=off GOWORK=off GOPROXY=off CGO_ENABLED=0
 export GOCACHE="$run/go-cache" GOMAXPROCS=2
 test "$(go env GOVERSION)" = "go$GO_VERSION"
@@ -61,7 +61,8 @@ BUILD
 cmp bazel-bin/external/rattle+/rattle "$RATTLE_ROOT/build/rattle"
 cmp bazel-bin/external/rattle++antt_src+antt_src/bin/antt "$RATTLE_ROOT/build/cargo/release/antt"
 cmp bazel-bin/replay bazel-bin/replay.verdict
-test ! -s bazel-bin/replay.verdict.axioms
+# With axioms = [] rules.bzl declares no list. Reject an unexpected list.
+test ! -e bazel-bin/replay.verdict.axioms
 # Check the released library artifacts separately from the consumer verdict.
 {
     tar xOf "$ip" rattler_ip-0.6.5/ci/stand/proofs.sha256 |

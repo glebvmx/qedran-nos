@@ -2,6 +2,8 @@ load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 rattle_binary(
     name = "replay",
+    proved = True,
+    axioms = [],
     deps = [
         "@rattle//library/std",
         "@rattler_switch//ethernet:ethernet",

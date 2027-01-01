@@ -85,6 +85,11 @@ func record(stream []byte, kind byte, body []byte) []byte {
 
 func trace(t *testing.T, events ...event) {
 	t.Helper()
+	checkTrace(t, 0, events...)
+}
+
+func checkTrace(t *testing.T, exit int, events ...event) {
+	t.Helper()
 	var in, want []byte
 	for _, e := range events {
 		in = be.AppendUint32(append(in, e.op), e.ms)
@@ -101,8 +106,11 @@ func trace(t *testing.T, events ...event) {
 	cmd.Stdin = bytes.NewReader(in)
 	cmd.Stderr = os.Stderr
 	got, err := cmd.Output()
-	if err != nil {
+	if err != nil && cmd.ProcessState == nil {
 		t.Fatal(err)
+	}
+	if code := cmd.ProcessState.ExitCode(); code != exit {
+		t.Fatalf("got exit %d (%v), want %d", code, err, exit)
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("trace mismatch\n got %x\nwant %x", got, want)
@@ -144,6 +152,8 @@ func TestTimeout(t *testing.T) {
 		event{3000, tick, nil, timedOut, nil},
 		event{3001, reply, arpFrame(true, 7), ignored, nil},
 		event{3002, tick, nil, ignored, nil},
+		event{3003, data, frame(8, 113, 0), requested, ask},
+		event{3004, reply, arpFrame(true, 8), forwarded, frame(7, 113, 8)},
 	)
 }
 
@@ -166,4 +176,8 @@ func TestReject(t *testing.T) {
 		event{3, reply, spoof, ignored, nil},
 		event{4, reply, arpFrame(true, 7), forwarded, frame(63, 113, 7)},
 	)
+}
+
+func TestIncompleteTrace(t *testing.T) {
+	checkTrace(t, 4, event{0, data, frame(64, 113, 0), requested, arpFrame(false, 0)})
 }

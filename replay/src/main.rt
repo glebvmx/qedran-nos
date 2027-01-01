@@ -63,7 +63,10 @@ fn serve() -> io::Result<u8> {
     let mut clock = 0u64;
     loop {
         let mut op = [0u8];
-        if reader.read(&mut op)? == 0 { return Ok(0); }
+        if reader.read(&mut op)? == 0 {
+            // EOF with a live ticket means the input trace is incomplete.
+            return Ok(if slot.pending { 4 } else { 0 });
+        }
         let mut time = [0u8; 4];
         let mut size = [0u8; 2];
         reader.read_exact(&mut time)?;
