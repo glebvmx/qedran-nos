@@ -20,7 +20,7 @@ The IP MTU is 1500. The guest rejects VLANs, same-port transit, local destinatio
 
 ## Run
 
-Use Linux amd64, QEMU with TCG and a trusted existing artifact directory. Set MANIFEST_SHA256 to the independently recorded digest of SHA256SUMS. Use the accompanying kernel and initramfs together.
+Use Linux amd64, QEMU and a trusted existing artifact directory. TCG is the default. Set `NOS_ACCEL=kvm` on a host with KVM access for hardware acceleration. A failed KVM launch stops the test. Set MANIFEST_SHA256 to the independently recorded digest of SHA256SUMS. Use the accompanying kernel and initramfs together.
 
 ```sh
 export MANIFEST_SHA256=ce2da4fb7a3ffa1bf2aa7ca67d48e6095b89dbaa26a1e7190bb6071c6734fda5
@@ -53,6 +53,14 @@ poweroff
 ```
 
 For the automated check run `python3 lab/test.py /path/to/artifacts/0.2.0-alpha.1 --arp`. It connects two anonymous socket pairs to QEMU. The test generates IP packets with opaque payloads, including protocol numbers for TCP, UDP and ICMP. It checks exact bytes in both directions and compares drop counters. It does not establish transport sessions.
+
+After route setup, the harness probes both directions with distinct IPv4 destinations and checks every returned frame byte for byte. Only startup probes are retried, with a shared 15-second deadline. The latest probe must arrive on each path. The harness records guest counters at that point and checks subsequent changes against the original expectations. The raw counters include startup traffic. The ARP expiry and negative traffic checks keep their separate observation windows.
+
+```sh
+python3 -m unittest discover -s lab -p test_ready.py
+NOS_ACCEL=kvm python3 lab/test.py "$ARTIFACTS" --arp
+NOS_ACCEL=tcg python3 lab/test.py "$ARTIFACTS" --arp
+```
 
 ## Build on the stand
 
