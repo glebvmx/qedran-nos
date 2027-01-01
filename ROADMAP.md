@@ -16,23 +16,23 @@ The operator controls connected networks and static routes. ARP and NDP resolve 
 | Component | Intended input | Acceptance |
 | --- | --- | --- |
 | Ethernet | [Switch 0.1.11](https://github.com/glebvmx/rattler-switch/tree/v0.1.11/ethernet) | Use only the Ethernet II codec. Reject tags, including stripped tags reported through AF_PACKET. |
-| IP | [IP 0.6.0](https://github.com/glebvmx/rattler-ip/tree/v0.6.0) | Preserve family-aware LPM and exact hop updates. Validate the original IPv4 checksum before deciding on an error. |
-| IPv4 neighbors | [ARP 1.3.2](https://github.com/glebvmx/rattler-arp/blob/v1.3.2/API.md) | A cold miss sends a request, a valid reply releases queued data once, and expiry requires new resolution. |
+| IP | [IP 0.6.5](https://github.com/glebvmx/rattler-ip/tree/v0.6.5) | Preserve family-aware LPM and exact hop updates. Validate the original IPv4 checksum before deciding on an error. |
+| IPv4 neighbors | [ARP 1.4.0](https://github.com/glebvmx/rattler-arp/blob/v1.4.0/API.md) | A cold miss sends a request, a valid reply releases queued data once, and expiry requires new resolution. |
 | Control messages | [ICMP roadmap](https://github.com/glebvmx/rattler-icmp/blob/main/ROADMAP.md) | Echo in both families, unreachable, expiry, MTU errors, suppression and rate limits. |
 | IPv6 neighbors | [NDP roadmap](https://github.com/glebvmx/rattler-ndp/blob/main/ROADMAP.md) | Test NS/NA, link-local scope, multicast mapping, duplicate addresses and neighbor reachability. |
 | Guest | [Minimal Linux](kernel/README.md) | Boot the same kernel and initramfs under KVM and TCG. Record results separately. |
 
 ### Integration sequence
 
-1. [ ] Build a standalone Bazel consumer from pinned archives. Link the protocol libraries into one Rattler packet engine. Keep the Go adapter responsible for CLI, packet I/O, timers and bounded buffers. Expose actual linked versions and digests through `show modules`.
-2. [ ] Add interface addresses, connected routes and static next hops. Preserve all fixed-MAC commands. Reject mismatched families and off-link gateways. Scope link-local addresses to the named port.
-3. [ ] Integrate ARP. Validate ICMPv6 before NDP consumes it. Admit only the required broadcasts and multicast groups in addition to unicast. Maintain one state writer per link. Fence stale work on port replacement and cancel queued sends after route withdrawal.
+1. [x] Build a standalone Bazel consumer from pinned archives. Link the protocol libraries into one Rattler packet engine. Keep the Go adapter responsible for CLI, packet I/O, timers and bounded buffers. Expose actual linked versions and digests through `show modules`.
+2. [x] Add interface addresses, connected routes and static next hops. Preserve all fixed-MAC commands. Reject mismatched families and off-link gateways. Scope link-local addresses to the named port.
+3. [ ] ARP is integrated in the [IPv4 lab](lab/RESULTS.md). Complete NDP. Validate ICMPv6 before NDP consumes it. Admit only the required broadcasts and multicast groups in addition to unicast. Maintain one state writer per link. Fence stale work on port replacement and cancel queued sends after route withdrawal.
 4. [ ] Generate errors from the original datagram. Test expiry only after validation. Exercise IPv4 DF with an undersized egress MTU and IPv6 Packet Too Big. Use unequal port MTUs so the packet fits the ingress link. Verify suppression for malformed packets and errors in response to errors.
 5. [ ] Run the unchanged 0.1.0 behavior tests in fixed-MAC mode, then run cold and warm neighbor tests with interface addresses. Repeat with the packaged image. Save the exact revision, manifests, proof reports, resource measurements and console traces.
 
 ### Proposed CLI
 
-These commands are targets for the next image. Keep `add PREFIX PORT MAC`, `del PREFIX`, `lookup IP` and `show ports` from 0.1.0.
+The alpha supports addresses, gateways, version, modules, interfaces, routes and ARP. Kernel, NDP, ICMP and ping commands remain planned. Keep `add PREFIX PORT MAC`, `del PREFIX`, `lookup IP` and `show ports` from 0.1.0.
 
 ```text
 address add eth0 192.0.2.1/24
