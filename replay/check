@@ -1,0 +1,80 @@
+#!/bin/bash
+# Run under the stand lock. All outputs are confined to a new directory.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root=$PWD
+inputs=$(realpath -e "${1:?pinned inputs directory}")
+cache=$(realpath -e "${2:?private Bazel repository cache}")
+run=$(realpath -m "${3:?fresh output directory}")
+rev=$(git rev-parse HEAD)
+test "$rev" = "${EXPECTED_SHA:?set the reviewed commit}"
+test -z "$(git status --porcelain)"
+(cd "$inputs" && sha256sum --strict -c "$root/replay/inputs.sha256")
+test -z "$(find "$inputs/rattle/build" ! -type d ! -path "$inputs/rattle/build/rattle" ! -path "$inputs/rattle/build/cargo/release/antt" -print -quit)"
+mkdir "$run"
+export HOME="$run"
+mkdir "$run/src" "$run/tmp"
+export TMPDIR="$run/tmp"
+git archive "$rev" | tar xf - -C "$run/src"
+cd "$run/src"
+printf '%s\n' "$rev" > "$run/revision"
+ip="$inputs/rattler_ip-0.6.5.tar.gz"
+# Reuse the checked upstream Git tree verifier and dependency lock.
+tar xf "$ip" --strip-components=1 -C "$run" rattler_ip-0.6.5/ci/{rattle-tree,stand/toolchain} rattler_ip-0.6.5/MODULE.bazel.lock
+source "$run/ci/stand/toolchain"
+source "$run/ci/rattle-tree"
+export RATTLE_ROOT="$inputs/rattle"
+for dir in antt x86-model; do
+    test -d "$inputs/$dir"
+done
+check_rattle_tree
+tar xzf "$inputs/go1.27.5.linux-amd64.tar.gz" -C "$run"
+export GOROOT="$run/go" PATH="$run/go/bin:$PATH" GOTOOLCHAIN=local GOENV=off GOWORK=off GOPROXY=off CGO_ENABLED=0
+export GOCACHE="$run/go-cache" GOMAXPROCS=2
+test "$(go env GOVERSION)" = "go$GO_VERSION"
+test -z "$(gofmt -l *.go replay/*.go)"
+go vet ./...
+go test -count=1 .
+cd replay
+cp "$run/MODULE.bazel.lock" .
+# The default @antt_src would build AnTT again. Expose the pinned executable only.
+mkdir "$run/antt"
+cp "$RATTLE_ROOT/build/cargo/release/antt" "$run/antt/original"
+touch "$run/antt/REPO.bazel"
+cat > "$run/antt/BUILD.bazel" <<'BUILD'
+genrule(
+    name = "antt",
+    srcs = ["original"],
+    outs = ["bin/antt"],
+    cmd = "cp $< $@",
+    executable = True,
+    visibility = ["//visibility:public"],
+)
+BUILD
+"$inputs/bazel" --batch --ignore_all_rc_files --output_user_root="$run/bazel" \
+    --host_jvm_args=-XX:ActiveProcessorCount=4 build --jobs=1 --local_resources=cpu=4 \
+    --override_repository="rattle++antt_src+antt_src=$run/antt" \
+    --override_module="rattle=$RATTLE_ROOT" --repository_cache="$cache" --distdir="$inputs" \
+    --incompatible_strict_action_env --sandbox_default_allow_network=false \
+    --repository_disable_download --color=no --curses=no //:replay
+cmp bazel-bin/external/rattle+/rattle "$RATTLE_ROOT/build/rattle"
+cmp bazel-bin/external/rattle++antt_src+antt_src/bin/antt "$RATTLE_ROOT/build/cargo/release/antt"
+cmp bazel-bin/replay bazel-bin/replay.verdict
+test ! -s bazel-bin/replay.verdict.axioms
+# Check the released library artifacts separately from the consumer verdict.
+{
+    tar xOf "$ip" rattler_ip-0.6.5/ci/stand/proofs.sha256 |
+        sed -nE 's@  bazel-bin/((packet/|forward/)?rattler_[a-z]+\.(typing|theorem|contracts))$@  bazel-bin/external/rattler_ip+/\1@p'
+    tar xOf "$inputs/rattler-arp-1.4.0.tar.gz" rattler-arp-1.4.0/ci/stand/proofs.sha256 |
+        sed -nE 's@  bazel-bin/(arp\.(typing|theorem|contracts))$@  bazel-bin/external/rattler_arp+/\1@p'
+    tar xOf "$inputs/rattler-switch-0.1.11.tar.gz" rattler-switch-0.1.11/ci/switch.sha256 |
+        sed -nE 's@  (ethernet/ethernet\.(typing|theorem|contracts))$@  bazel-bin/external/rattler_switch+/\1@p'
+} > "$run/libraries.sha256"
+test "$(wc -l < "$run/libraries.sha256")" -eq 15
+sha256sum --strict -c "$run/libraries.sha256"
+export NOS_REPLAY="$PWD/bazel-bin/replay"
+test -x "$NOS_REPLAY"
+go test -count=1 -v .
+sha256sum bazel-bin/replay{,.theorem,.verdict} > "$run/consumer.sha256"
+cat "$run/consumer.sha256"

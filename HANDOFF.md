@@ -19,6 +19,8 @@ Stop on a missing artifact or digest mismatch. Recover the original bundle by it
 
 ## First implementation PR
 
+Use the [offline consumer](replay/README.md) to evaluate IP 0.6.5, ARP 1.4.0 and Switch 0.1.11. The [candidate digests](replay/inputs.sha256) apply only to replay. Keep the original guest and the initial integration references below until the comparison passes.
+
 Prove the module boundary before changing the guest. Build a small external Bazel consumer against the three original archives below. Verify each SHA-256 first. Pin the compiler and AnTT from the matching [toolchain manifest](https://github.com/glebvmx/rattler-ip/blob/v0.6.0/ci/stand/compiler.sha256). Check transitive Bazel dependency resolution from the consumer root, including the STP and ACL archive overrides declared by Switch.
 
 | Source archive | SHA-256 | Consumer entry point |
