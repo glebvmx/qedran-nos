@@ -1,0 +1,15 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "engine",
+    proved = True,
+    axioms = [],
+    deps = [
+        "@rattle//library/std",
+        "@rattler_switch//ethernet:ethernet",
+        "@rattler_ip//:rattler_ip",
+        "@rattler_ip//packet:rattler_packet",
+        "@rattler_ip//forward:rattler_forward",
+        "@rattler_arp//:arp",
+    ],
+)
