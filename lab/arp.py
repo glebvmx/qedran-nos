@@ -5,7 +5,7 @@ import struct
 import time
 
 
-def check(left, right, command, send, receive, wire, mac, packet):
+def check(left, right, command, stats, send, receive, wire, mac, packet):
     def arp(src, spa, tpa, dst=None):
         target = mac(dst) if dst else bytes(6)
         header = (target if dst else b"\xff"*6) + mac(src) + b"\x08\x06"
@@ -54,7 +54,7 @@ def check(left, right, command, send, receive, wire, mac, packet):
     send(left, data)
     expect(right, forwarded)
     quiet()
-    command("show stats", "forwarded=10 ")
+    stats(10)
 
     # A distinct on-link destination must have its own slot.
     direct = "198.51.100.9"
@@ -62,7 +62,7 @@ def check(left, right, command, send, receive, wire, mac, packet):
     expect(right, arp(2, local, direct))
     send(right, arp(19, direct, local, 2))
     expect(right, wire(2, 19, packet(direct, 1)))
-    command("show stats", "forwarded=11 ")
+    stats(11)
 
     time.sleep(6)
     send(left, data)
@@ -74,5 +74,5 @@ def check(left, right, command, send, receive, wire, mac, packet):
     command("lookup "+dst, "no route")
     command("address del eth1 198.51.100.1/24", "deleted")
     command("show arp", "0 neighbors")
-    command("show stats", "forwarded=11 dropped=12")
+    stats(11, 12)
     print("PASS ARP responder, gateway, warm hit, direct neighbor, expiry and withdrawal")
