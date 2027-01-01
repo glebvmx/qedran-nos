@@ -1,4 +1,4 @@
-# Rattler NOS engineering handoff
+# Qedran NOS engineering handoff
 
 [Run the current lab](README.md#run) · [Milestones](ROADMAP.md) · [Kernel experiment](kernel/README.md)
 
@@ -35,7 +35,7 @@ replay as an independent single-slot reference.
 
 ## Parallel work and blockers
 
-- [ICMP](https://github.com/glebvmx/rattler-icmp/blob/main/HANDOFF.md) supplies the ICMPv6 boundary for [NDP](https://github.com/glebvmx/rattler-ndp/blob/main/HANDOFF.md). Wait for pinned, verified versions before integrating them. Validate IPv4 headers before sending any error, including for expired TTL.
-- [UDP](https://github.com/glebvmx/rattler-udp/blob/main/HANDOFF.md) and [TCP](https://github.com/glebvmx/rattler-tcp/blob/main/HANDOFF.md) are separate projects. Neither is required in the static 0.2.0 guest.
+- [ICMP](https://github.com/glebvmx/icmp/blob/main/HANDOFF.md) supplies the ICMPv6 boundary for [NDP](https://github.com/glebvmx/ndp/blob/main/HANDOFF.md). Wait for pinned, verified versions before integrating them. Validate IPv4 headers before sending any error, including for expired TTL.
+- [UDP](https://github.com/glebvmx/udp/blob/main/HANDOFF.md) and [TCP](https://github.com/glebvmx/tcp/blob/main/HANDOFF.md) are separate projects. Neither is required in the static 0.2.0 guest.
 - The [KVM and TCG checks](lab/RESULTS.md#port-readiness-on-kvm-and-tcg) passed on the pinned guest. For KVM, use the test account with the kvm group for that run only. Do not replace the host kernel.
 - Retain 0.1.0 until both acceleration modes pass the [acceptance sequence](ROADMAP.md#integration-sequence). Verify the exact reviewed commit, stand results, merged tree and any required post-merge checks. Reserve one new version per changed build input set. Documentation alone does not change VERSION.
