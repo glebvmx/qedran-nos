@@ -1,0 +1,27 @@
+name: Roadmap
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check the reviewed revision, deferred network projects
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          for project in bgp rib ospf isis bfd vrrp dhcp; do
+            grep -F "](https://github.com/glebvmx/$project)" ROADMAP.md | grep -Fq '| Deferred.'
+          done
+          grep -Fq 'No BGP, OSPF, BFD, learned default routes or local TCP/UDP sockets in this image.' ROADMAP.md
