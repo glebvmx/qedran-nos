@@ -266,7 +266,7 @@ func (r *router) receive(ingress int, frame []byte, now time.Time) error {
 	if e.connected() {
 		peer = dst
 	}
-	return r.resolve(neighborKey{e.port, peer}, e.local, dst, out, now)
+	return r.resolve(neighborKey{e.port, peer}, e.local, src, dst, out, now)
 }
 
 func (r *router) transmit(port int, mac net.HardwareAddr, frame []byte) error {

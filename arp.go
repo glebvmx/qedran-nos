@@ -27,10 +27,10 @@ type neighbor struct {
 	mac     net.HardwareAddr
 	expires time.Time
 	// One transit frame per unresolved neighbor, already advanced once.
-	dst     netip.Addr
-	pending []byte
-	tries   int
-	next    time.Time
+	src, dst netip.Addr
+	pending  []byte
+	tries    int
+	next     time.Time
 }
 
 func (r *router) showARP() string {
@@ -47,10 +47,11 @@ func (r *router) showARP() string {
 }
 
 // A more specific route can change the next hop of a queued packet.
-// Address changes also retire every binding on the affected port.
+// Address changes also retire bindings on the affected port and queued
+// sources that may now be local, network or broadcast addresses.
 func (r *router) invalidate(prefix netip.Prefix, port int) {
 	for k, n := range r.neighbors {
-		if k.port == port || prefix.Contains(n.dst) {
+		if k.port == port || prefix.Contains(n.dst) || port >= 0 && prefix.Contains(n.src) {
 			r.retire(k)
 		}
 	}
@@ -73,7 +74,7 @@ func (r *router) arpSend(k neighborKey, local netip.Addr, reply net.HardwareAddr
 	return nil
 }
 
-func (r *router) resolve(k neighborKey, local, dst netip.Addr, frame []byte, now time.Time) error {
+func (r *router) resolve(k neighborKey, local, src, dst netip.Addr, frame []byte, now time.Time) error {
 	if n := r.neighbors[k]; n != nil {
 		if now.Before(n.expires) {
 			if n.pending != nil {
@@ -98,7 +99,7 @@ func (r *router) resolve(k neighborKey, local, dst netip.Addr, frame []byte, now
 	if r.neighbors == nil {
 		r.neighbors = make(map[neighborKey]*neighbor)
 	}
-	r.neighbors[k] = &neighbor{local: local, dst: dst, pending: frame, tries: 1, next: now.Add(retry), expires: now.Add(attempts * retry)}
+	r.neighbors[k] = &neighbor{local: local, src: src, dst: dst, pending: frame, tries: 1, next: now.Add(retry), expires: now.Add(attempts * retry)}
 	return nil
 }
 

@@ -175,7 +175,7 @@ func TestRetryAndCapacity(t *testing.T) {
 	r.send = func(port int, b []byte) error { requests++; return nil }
 	for i := 0; i <= neighborLimit; i++ {
 		peer := netip.AddrFrom4([4]byte{198, 51, 100, byte(i + 2)})
-		err := r.resolve(neighborKey{1, peer}, netip.MustParseAddr("198.51.100.1"), peer, transit(9, 63), base)
+		err := r.resolve(neighborKey{1, peer}, netip.MustParseAddr("198.51.100.1"), netip.MustParseAddr("192.0.2.5"), peer, transit(9, 63), base)
 		if i < neighborLimit && err != nil || i == neighborLimit && err != rejected {
 			t.Fatal(i, err)
 		}
@@ -218,5 +218,26 @@ func TestOnLinkWithdrawal(t *testing.T) {
 	}
 	if err := r.receive(1, rep, now); err != rejected || r.dropped != 2 || len(r.neighbors) != 0 || len(sent) != 2 {
 		t.Fatal("stale ARP on replaced address", err)
+	}
+}
+
+func TestPendingSourceBecomesLocal(t *testing.T) {
+	r := engine(t)
+	now := time.Unix(30, 0)
+	sends := 0
+	r.send = func(_ int, _ []byte) error { sends++; return nil }
+	cli(t, r, "address del eth0 192.0.2.1/24", "deleted")
+	if err := r.receive(0, transit(9, 64), now); err != nil {
+		t.Fatal(err)
+	}
+	cli(t, r, "address add eth0 192.0.2.5/24", "added")
+	if len(r.neighbors) != 0 || r.dropped != 1 {
+		t.Fatal("pending source became local")
+	}
+	if err := r.receive(1, arpReply(), now); err != rejected || sends != 1 {
+		t.Fatal("stale send", err)
+	}
+	if err := r.receive(0, transit(9, 64), now); err != rejected {
+		t.Fatal("local source", err)
 	}
 }
