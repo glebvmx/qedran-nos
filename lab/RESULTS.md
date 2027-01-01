@@ -22,8 +22,21 @@ The isolated amd64 stand packaged [42ed7b3](https://github.com/glebvmx/rattler-n
 | init | `d5cd908d4b675c98019fc17c0c5a1daede88793bbc06567857ad0e4eb84331a6` |
 | initramfs.cpio.gz | `db1802f360d32026e5b920a2489d1a8f6866ca353e8a60e4749087025f26c875` |
 
-## QEMU TCG
+## Initial QEMU TCG run
 
 QEMU 10.0.13 ran the pinned guest with 384 MiB, two vCPUs and two private e1000 socket pairs. The baseline retained eight exact IPv4/IPv6 frames and seven drops. The [ARP extension](arp.py) compared the router's reply, gateway request, cold and warm IP frames and direct neighbor request and delivery byte for byte. It exercised tagged and wrong-target replies, cache expiry, route withdrawal and a late reply. Final counters were `forwarded=11 dropped=12` with zero neighbors. The guest powered off. The harness took 16.14 s with a maximum RSS of 264,760 KiB and exited 0.
 
 The private trace `artifacts/boot-LttZEPgG/console` has SHA-256 `b9e8797ea49b156971ad152478d626715c9b8d5bc20d42e15ce17aefc00a5210`. The account had no KVM device access. No KVM, physical network, production or IPv6 neighbor discovery result is claimed.
+
+## Port readiness on KVM and TCG
+
+On 2027-01-01 the stand ran [the updated harness](https://github.com/glebvmx/rattler-nos/commit/4e7df8bf3b4d5f5af35b232fe413fc72728596d9) with the same pinned guest above. QEMU 10.0.13 used `pc,accel=kvm` with CPU `host` or `pc,accel=tcg` with CPU `max`. KVM device access was scoped to the test process. The previous two-second startup delay had timed out twice on KVM. The new harness proceeded as soon as it observed exact probe frames in both directions.
+
+All six readiness tests passed. All four guest runs exited 0 and powered off. Each took eight probes from eth0 to eth1 and one in reverse. This is an observation for these runs. The test does not require a particular attempt count. After subtracting the nine startup forwards, each baseline recorded eight forwards and seven drops. Both ARP runs ended with eleven forwards, twelve drops and zero neighbors.
+
+| Scenario | KVM elapsed | TCG elapsed | Console SHA-256 in both modes |
+| --- | ---: | ---: | --- |
+| Fixed MAC | 5.60 s | 8.75 s | `9fe5acb5fa63000fbeb9be9012a67f6508f12f6db5d85454b694fc5b1a04d19e` |
+| Fixed MAC and ARP | 13.24 s | 16.24 s | `0b174c880f824038fb13d4e4a8ca7cdfa5973abca8a3a3b717cfd87415bddbb3` |
+
+The private stand directory `artifacts/ready-mwc02qpy` retains the harness hashes, revision, console logs and resource measurements. The fixed-MAC scenario used the same 0.2.0-alpha.1 guest.
