@@ -74,5 +74,5 @@ def check(left, right, command, send, receive, wire, mac, packet):
     command("lookup "+dst, "no route")
     command("address del eth1 198.51.100.1/24", "deleted")
     command("show arp", "0 neighbors")
-    command("show stats", "forwarded=11 ")
+    command("show stats", "forwarded=11 dropped=12")
     print("PASS ARP responder, gateway, warm hit, direct neighbor, expiry and withdrawal")
