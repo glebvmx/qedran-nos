@@ -65,5 +65,8 @@ ping 2001:db8:1::2
 | VLANs, [STP](https://github.com/glebvmx/rattler-stp) and [ACLs](https://github.com/glebvmx/rattle-acl-engine) | VLAN admission, safe port transitions, fragment policy and counters |
 | Local transport and raw IP | Explicit endpoint ownership, link binding and live interoperability tests |
 | Persistent configuration | Validate, commit and restore a known-good snapshot |
-| [BGP](https://github.com/glebvmx/rattler-bgp), OSPF and BFD | Deferred. Test policy, adjacency, convergence and failure detection separately. |
+| [BGP](https://github.com/glebvmx/bgp) and [RIB](https://github.com/glebvmx/rib) | Deferred. Test stream framing and import policy before candidate selection. Compare each proposed forwarding snapshot against an independent oracle. |
+| [OSPF](https://github.com/glebvmx/ospf) and [IS-IS](https://github.com/glebvmx/isis) | Deferred. Replay adjacency events and small topologies before testing convergence. |
+| [BFD](https://github.com/glebvmx/bfd) and [VRRP](https://github.com/glebvmx/vrrp) | Deferred. Isolate liveness notifications from virtual router ownership. Test delayed timers and failover separately. |
+| [DHCP](https://github.com/glebvmx/dhcp) | Deferred. Check the IPv4 and IPv6 codecs independently before testing relay behavior. No automatic route installation. |
 | Microkernel research | Specify memory, interrupts, timers, IPC and port capabilities. Replay the Linux reference corpus on both systems. |
