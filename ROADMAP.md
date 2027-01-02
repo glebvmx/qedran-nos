@@ -7,7 +7,7 @@
 - [x] Boot a diskless Linux guest under QEMU TCG with two isolated e1000 ports.
 - [x] Set static IPv4 and IPv6 routes with explicit next-hop MACs. Verify longest prefix, withdrawal, eight exact frames and seven drops in the [lab test](lab/test.py).
 
-Only the IP worker is integrated. The tests use opaque transport payloads. The [baseline record](https://github.com/glebvmx/rattler-nos/pull/1) covers the lab, including its proof boundaries.
+Only the IP worker is integrated. The tests use opaque transport payloads. The [baseline record](https://github.com/glebvmx/qedran-nos/pull/1) covers the lab, including its proof boundaries.
 
 ## 0.2.0 · Static dual-stack router
 
@@ -15,9 +15,9 @@ The operator controls connected networks and static routes. ARP and NDP resolve 
 
 | Component | Intended input | Acceptance |
 | --- | --- | --- |
-| Ethernet | [Switch 0.1.11](https://github.com/glebvmx/rattler-switch/tree/v0.1.11/ethernet) | Use only the Ethernet II codec. Reject tags, including stripped tags reported through AF_PACKET. |
-| IP | [IP Prefix 0.6.5](https://github.com/glebvmx/rattler-ip/tree/v0.6.5) | Preserve family-aware LPM and exact hop updates. Validate the original IPv4 checksum before deciding on an error. |
-| IPv4 neighbors | [ARP 1.4.0](https://github.com/glebvmx/rattler-arp/blob/v1.4.0/API.md) | A cold miss sends a request, a valid reply releases queued data once, and expiry requires new resolution. |
+| Ethernet | [Switch 0.1.11](https://github.com/glebvmx/l2-switch/tree/v0.1.11/ethernet) | Use only the Ethernet II codec. Reject tags, including stripped tags reported through AF_PACKET. |
+| IP | [IP Prefix 0.6.5](https://github.com/glebvmx/ip-prefix/tree/v0.6.5) | Preserve family-aware LPM and exact hop updates. Validate the original IPv4 checksum before deciding on an error. |
+| IPv4 neighbors | [ARP 1.4.0](https://github.com/glebvmx/arp/blob/v1.4.0/API.md) | A cold miss sends a request, a valid reply releases queued data once, and expiry requires new resolution. |
 | Control messages | [ICMP roadmap](https://github.com/glebvmx/icmp/blob/main/ROADMAP.md) | Echo in both families, unreachable, expiry, MTU errors, suppression and rate limits. |
 | IPv6 neighbors | [NDP roadmap](https://github.com/glebvmx/ndp/blob/main/ROADMAP.md) | Test NS/NA, link-local scope, multicast mapping, duplicate addresses and neighbor reachability. |
 | Guest | [Minimal Linux](kernel/README.md) | Boot the same kernel and initramfs under KVM and TCG. Record results separately. |
@@ -62,7 +62,7 @@ ping 2001:db8:1::2
 | Later work | Acceptance before enabling |
 | --- | --- |
 | RIB and FIB | Recursive lookup, route preference, atomic publication and rollback |
-| VLANs, [STP](https://github.com/glebvmx/rattler-stp) and [ACLs](https://github.com/glebvmx/rattle-acl-engine) | VLAN admission, safe port transitions, fragment policy and counters |
+| VLANs, [STP](https://github.com/glebvmx/stp) and [ACLs](https://github.com/glebvmx/acl-engine) | VLAN admission, safe port transitions, fragment policy and counters |
 | Local transport and raw IP | Explicit endpoint ownership, link binding and live interoperability tests |
 | Persistent configuration | Validate, commit and restore a known-good snapshot |
 | [BGP](https://github.com/glebvmx/bgp) and [RIB](https://github.com/glebvmx/rib) | Deferred. Test stream framing and import policy before candidate selection. Compare each proposed forwarding snapshot against an independent oracle. |

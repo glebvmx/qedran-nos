@@ -5,7 +5,7 @@
 
 # Qedran NOS
 
-[Qedran](https://github.com/glebvmx/rattler) · **Designed for AI. Verified by mathematics.**
+[Qedran](https://github.com/glebvmx/qedran) · **Designed for AI. Verified by mathematics.**
 
 AnTT results apply only to the stated properties and assumptions. Full compiler correctness remains open.
 

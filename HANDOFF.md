@@ -8,7 +8,7 @@
 
 ## 0.1.0 baseline
 
-The 0.1.0 image was built from [72e8331](https://github.com/glebvmx/rattler-nos/commit/72e83310ce5c009d39554de4ff0955fe81d79f42). [PR #1](https://github.com/glebvmx/rattler-nos/pull/1) merged as [8c1099b](https://github.com/glebvmx/rattler-nos/commit/8c1099b4997cb84c7d03d574e67c717f3389dbf4) with the same tree. The original build, four unit tests and two-port QEMU TCG check passed. The saved transcript records eight exact IP frames and seven drops. No KVM result or local transport endpoint was established.
+The 0.1.0 image was built from [72e8331](https://github.com/glebvmx/qedran-nos/commit/72e83310ce5c009d39554de4ff0955fe81d79f42). [PR #1](https://github.com/glebvmx/qedran-nos/pull/1) merged as [8c1099b](https://github.com/glebvmx/qedran-nos/commit/8c1099b4997cb84c7d03d574e67c717f3389dbf4) with the same tree. The original build, four unit tests and two-port QEMU TCG check passed. The saved transcript records eight exact IP frames and seven drops. No KVM result or local transport endpoint was established.
 
 Use the retained 0.1.0 bundle on the authorized test stand. The repository contains no binary distribution. Check the manifest against this trusted SHA-256 before booting.
 
@@ -23,7 +23,7 @@ Stop on a missing artifact or digest mismatch. Recover the original bundle by it
 
 ## First offline integration
 
-[PR #3](https://github.com/glebvmx/rattler-nos/pull/3) exercised the standalone
+[PR #3](https://github.com/glebvmx/qedran-nos/pull/3) exercised the standalone
 [Ethernet, IP and ARP consumer](replay/README.md) on the isolated stand.
 The [recorded results](replay/README.md#stand-results) cover a single static
 IPv4 next hop. Reuse those pinned outputs. The running 0.1.0 guest still
