@@ -7,21 +7,21 @@ bazel_dep(name = "rattler_switch")
 
 archive_override(
     module_name = "rattler_ip",
-    urls = ["https://github.com/glebvmx/rattler-ip/releases/download/v0.6.5/rattler_ip-0.6.5.tar.gz"],
+    urls = ["https://github.com/glebvmx/ip-prefix/releases/download/v0.6.5/rattler_ip-0.6.5.tar.gz"],
     strip_prefix = "rattler_ip-0.6.5",
     integrity = "sha256-leTWeMbieSZJTgOmI9kKkejBDzEFTT6OzyMKI8Tmhyw=",
 )
 
 archive_override(
     module_name = "rattler_arp",
-    urls = ["https://github.com/glebvmx/rattler-arp/releases/download/v1.4.0/rattler-arp-1.4.0.tar.gz"],
+    urls = ["https://github.com/glebvmx/arp/releases/download/v1.4.0/rattler-arp-1.4.0.tar.gz"],
     strip_prefix = "rattler-arp-1.4.0",
     integrity = "sha256-TvqbuCtHl1kcCrlS8435gwJJXNAJmAadVTrgQNEdsNk=",
 )
 
 archive_override(
     module_name = "rattler_switch",
-    urls = ["https://github.com/glebvmx/rattler-switch/releases/download/v0.1.11/rattler-switch-0.1.11.tar.gz"],
+    urls = ["https://github.com/glebvmx/l2-switch/releases/download/v0.1.11/rattler-switch-0.1.11.tar.gz"],
     strip_prefix = "rattler-switch-0.1.11",
     integrity = "sha256-t/Bwp+IJgC/nhOBjSCcftauit8AbU4yBDO33NLoFML0=",
 )
@@ -29,14 +29,14 @@ archive_override(
 # Only the root can override the two transitive archives declared by Switch.
 archive_override(
     module_name = "rattler_stp",
-    urls = ["https://github.com/glebvmx/rattler-stp/releases/download/v0.1.0/rattler-stp-0.1.0.tar.gz"],
+    urls = ["https://github.com/glebvmx/stp/releases/download/v0.1.0/rattler-stp-0.1.0.tar.gz"],
     strip_prefix = "rattler-stp-0.1.0",
     integrity = "sha256-L0PRiK6rrMzvRgZzfeeqk63Np5uNIdtpCE0/DkW1w+I=",
 )
 
 archive_override(
     module_name = "rattle_net_acl",
-    urls = ["https://github.com/glebvmx/rattle-acl-engine/releases/download/v0.0.2/rattle_net_acl-0.0.2.tar.gz"],
+    urls = ["https://github.com/glebvmx/acl-engine/releases/download/v0.0.2/rattle_net_acl-0.0.2.tar.gz"],
     strip_prefix = "rattle_net_acl-0.0.2",
     integrity = "sha256-hzilhLIrkHfVnMvguMBPZ0gf5noUf6zX2PyIJ0xH+AU=",
 )
