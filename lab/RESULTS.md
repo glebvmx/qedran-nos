@@ -2,7 +2,7 @@
 
 ## Packet worker
 
-The stand built [0f91ddf](https://github.com/glebvmx/rattler-nos/commit/0f91ddfc6fb0d895207c9b4e0328cd22eed7c74d) once on 2027-01-01. Bazel 9.3.1 took 344.140 seconds. The [pinned inputs](../replay/inputs.sha256) include Rattle and AnTT from the same controlled toolchain as the [original replay](../replay/README.md#stand-results). No compiler was rebuilt. The new target uses Ethernet from Switch 0.1.11, IP 0.6.5 and ARP 1.4.0. All 15 library proof artifacts matched their published digests. The checked executable and verdict matched byte for byte. The separate AnTT standard library check accepted 2,178 declarations in 85 modules. These checks do not prove the host queue or guest behavior.
+The stand built [0f91ddf](https://github.com/glebvmx/qedran-nos/commit/0f91ddfc6fb0d895207c9b4e0328cd22eed7c74d) once on 2027-01-01. Bazel 9.3.1 took 344.140 seconds. The [pinned inputs](../replay/inputs.sha256) include Rattle and AnTT from the same controlled toolchain as the [original replay](../replay/README.md#stand-results). No compiler was rebuilt. The new target uses Ethernet from Switch 0.1.11, IP 0.6.5 and ARP 1.4.0. All 15 library proof artifacts matched their published digests. The checked executable and verdict matched byte for byte. The separate AnTT standard library check accepted 2,178 declarations in 85 modules. These checks do not prove the host queue or guest behavior.
 
 | Worker artifact | SHA-256 |
 | --- | --- |
@@ -13,7 +13,7 @@ The stand built [0f91ddf](https://github.com/glebvmx/rattler-nos/commit/0f91ddfc
 
 ## Guest
 
-The isolated amd64 stand packaged [42ed7b3](https://github.com/glebvmx/rattler-nos/commit/42ed7b3f43a9b19fa4f053f4c997a67b431877e1) once with [Go 1.27.5 and Debian 6.12.122+deb13-amd64](inputs.sha256). Only init, the packet worker and e1000 entered the initramfs. Reuse the retained `artifacts/0.2.0-alpha.1` directory under the private NOS root. Check the manifest before booting. All 14 Go tests passed with the verified engine and retained replay, including the source address change regression. Formatting and vet passed.
+The isolated amd64 stand packaged [42ed7b3](https://github.com/glebvmx/qedran-nos/commit/42ed7b3f43a9b19fa4f053f4c997a67b431877e1) once with [Go 1.27.5 and Debian 6.12.122+deb13-amd64](inputs.sha256). Only init, the packet worker and e1000 entered the initramfs. Reuse the retained `artifacts/0.2.0-alpha.1` directory under the private NOS root. Check the manifest before booting. All 14 Go tests passed with the verified engine and retained replay, including the source address change regression. Formatting and vet passed.
 
 | Guest artifact | SHA-256 |
 | --- | --- |
@@ -30,7 +30,7 @@ The private trace `artifacts/boot-LttZEPgG/console` has SHA-256 `b9e8797ea49b156
 
 ## Port readiness on KVM and TCG
 
-On 2027-01-01 the stand ran [the updated harness](https://github.com/glebvmx/rattler-nos/commit/4e7df8bf3b4d5f5af35b232fe413fc72728596d9) with the same pinned guest above. QEMU 10.0.13 used `pc,accel=kvm` with CPU `host` or `pc,accel=tcg` with CPU `max`. KVM device access was scoped to the test process. The previous two-second startup delay had timed out twice on KVM. The new harness proceeded as soon as it observed exact probe frames in both directions.
+On 2027-01-01 the stand ran [the updated harness](https://github.com/glebvmx/qedran-nos/commit/4e7df8bf3b4d5f5af35b232fe413fc72728596d9) with the same pinned guest above. QEMU 10.0.13 used `pc,accel=kvm` with CPU `host` or `pc,accel=tcg` with CPU `max`. KVM device access was scoped to the test process. The previous two-second startup delay had timed out twice on KVM. The new harness proceeded as soon as it observed exact probe frames in both directions.
 
 All six readiness tests passed. All four guest runs exited 0 and powered off. Each took eight probes from eth0 to eth1 and one in reverse. This is an observation for these runs. The test does not require a particular attempt count. After subtracting the nine startup forwards, each baseline recorded eight forwards and seven drops. Both ARP runs ended with eleven forwards, twelve drops and zero neighbors.
 

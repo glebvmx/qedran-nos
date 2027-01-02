@@ -5,7 +5,7 @@ does not boot a guest and leaves the 0.1.0 image and CLI unchanged.
 
 A packet from 192.0.2.0/24 arrives on port 1. The single writer looks up
 203.0.113.0/24, advances the IP header once and queues at most one datagram
-for 198.51.100.2 on port 2. Port 2 owns 198.51.100.1. The Rattler ARP library
+for 198.51.100.2 on port 2. Port 2 owns 198.51.100.1. The ARP library
 manages a persistent resolver slot and a one-row cache. An outstanding ticket
 prevents a second admission. The replay accepts only a solicited reply from
 the configured gateway on that link. Withdrawal is terminal for this trace.
@@ -23,7 +23,7 @@ separate. Never run concurrent builds for the same candidate.
    Only its Ethernet II library is linked from Switch.
 2. Place Go 1.27.5 for linux-amd64 and the executable Bazel 9.3.1 for Linux
    x86-64 (named `bazel`) alongside them. Export `rattle`, `antt` and
-   `x86-model` from [Rattler 625e6aa](https://github.com/glebvmx/rattler/tree/625e6aad8840fc38b11b022cb30f152ca87b94c8)
+   `x86-model` from [Rattler 625e6aa](https://github.com/glebvmx/qedran/tree/625e6aad8840fc38b11b022cb30f152ca87b94c8)
    into the same directory, preserving symlinks. Supply the original compiler
    and AnTT at the paths in [inputs.sha256](inputs.sha256). Keep the rest of
    `rattle/build` empty. A missing or changed input stops the check.
@@ -50,7 +50,7 @@ digest of the checked executable. Never publish the toolchain or binaries.
 ## Stand results
 
 On 2027-01-01 the isolated Linux amd64 stand built the consumer once from
-[fa14bfe](https://github.com/glebvmx/rattler-nos/commit/fa14bfef5a2064bab968af186b47826635c6be55)
+[fa14bfe](https://github.com/glebvmx/qedran-nos/commit/fa14bfef5a2064bab968af186b47826635c6be55)
 with Bazel 9.3.1, Go 1.27.5 and the [pinned inputs](inputs.sha256).
 This run used Rattler 625e6aa, Switch 0.1.11, IP 0.6.5 and ARP 1.4.0.
 STP 0.1.0 and ACL 0.0.2 were transitive module overrides.
